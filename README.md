@@ -46,7 +46,7 @@ PC（ブラウザ）→ USBシリアル変換アダプタ → シリアル/USB�
 gcc -O2 -static -o minihttp.exe minihttp.c -lws2_32 -lshell32 -ladvapi32
 ```
 
-※ exe 本体はこのリポジトリには含まれていません。詳しい使い方は `README.txt` を参照してください。
+※ コンパイル済みの minihttp.exe はこのリポジトリの Releases からダウンロードできます。
 
 ## 使い方
 
