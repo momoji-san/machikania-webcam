@@ -11,10 +11,10 @@ MachiKania Type PU の画面を PC のブラウザで見ながら、PC のキー
 接続の構成は次の通りです。
 
 ```
-PC（ブラウザ）→ USBシリアル変換アダプタ → 仲介基板（RP2040-Zero）→ MachiKania Type PU
+PC（ブラウザ）→ USBシリアル変換アダプタ → シリアル/USBキーボードHID変換基板（RP2040-Zero等）→ MachiKania Type PU
 ```
 
-仲介基板は、シリアルで受けたデータを USB キーボードとして MachiKania に渡します。MachiKania 側は USB キーボード版ファームウェア（Ver 1.7 以降、puerulus_kb.uf2）が前提です。
+変換基板は、シリアルで受けたデータを USB キーボードとして MachiKania に渡します。MachiKania 側は USB キーボード版ファームウェア（Ver 1.7 以降、puerulus_kb.uf2）が前提です。
 
 ## 送信仕様
 
@@ -40,7 +40,7 @@ PC（ブラウザ）→ USBシリアル変換アダプタ → 仲介基板（RP2
 - ダブルクリックで起動し、ブラウザを自動で開く（webcam.htm／webcam.html／index.html の順に探す）
 - Chrome がインストールされていれば、既定のブラウザが Edge 等でも Chrome を優先して開く
 - 接続は 127.0.0.1 のみ。終わるときはコンソールウィンドウを閉じるだけ
-- ビルドは `build.bat` をダブルクリック（MinGW の gcc を使用）。手動では次の通り
+- ビルドは `build.bat` をダブルクリック（MinGW の gcc を使用）。手動でのコンパイルは次の通り
 
 ```
 gcc -O2 -static -o minihttp.exe minihttp.c -lws2_32 -lshell32 -ladvapi32
@@ -58,14 +58,15 @@ gcc -O2 -static -o minihttp.exe minihttp.c -lws2_32 -lshell32 -ladvapi32
 
 ## ブラウザの互換性
 
+Chromeの拡張機能を使ってMuse 等のAIとの画面共有を目的としているため、Chromeでの動作を前提としています。  
 - シリアル送信（Web Serial API）は Chrome / Edge など Chromium 系ブラウザ専用
 - カメラ表示だけなら Firefox / Safari でも可能（シリアル送信は不可）
 - `file://` では開かず、必ず `http://127.0.0.1` 経由で開くこと
 
 ## 参考リンク
 
-- 元になった仲介基板の記事（ブログ）：https://momoji-san.hateblo.jp/entry/2026/07/06/221857
+- 変換基板の記事（ブログ）：https://momoji-san.hateblo.jp/entry/2026/07/06/221857
 - ケンケン氏「PC のターミナルソフトからキー入力」（MachiKania Type PU）：http://www.ze.em-net.ne.jp/~kenken/machikania/typepu.html#uartkb
 - KEYBOARD.txt（キーコード対応表）：http://www.ze.em-net.ne.jp/~kenken/machikania/KEYBOARD.txt
 - Mac2MachiKania（ksakabe 氏）：https://github.com/ksakabe/Mac2MachiKania
-- 仲介基板のファイル（Serial_key.zip）：https://img.atwiki.jp/machikania/attach/25/32/Serial_key.zip
+
