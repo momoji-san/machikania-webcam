@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>WebCam MachiKania Serial Sender</title>
+    <style>
+      :root {
+        --bg: #eceee9;
+        --panel: #ffffff;
+        --panel2: #f4f6f2;
+        --ink: #1d2421;
+        --muted: #5d6862;
+        --border: #cfd6cf;
+        --accent: #0d7a5c;
+        --accent-ink: #ffffff;
+        --accent-dim: #e2f0ea;
+        --danger: #b3372c;
+        --screen: #0a0c0b;
+        --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Hiragino Kaku Gothic ProN", monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141719;
+          --panel: #1e2225;
+          --panel2: #262b2f;
+          --ink: #e7ebe8;
+          --muted: #9aa69f;
+          --border: #333a3e;
+          --accent: #2fbf9b;
+          --accent-ink: #0b1512;
+          --accent-dim: #173a30;
+          --danger: #e0705f;
+          --screen: #000000;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { color-scheme: light dark; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      button, select, input, textarea { font: inherit; color: inherit; }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+
+      .wrap { padding: 14px 14px 40px; }
+
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; vertical-align: baseline; flex: none; }
+      .dot.on { background: var(--accent); }
+      .conn-text { font-weight: 700; color: var(--ink); }
+      .mono { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+
+      /* ===== レイアウト：左=カメラ（可変幅）／右=シリアル系（固定幅） ===== */
+      .layout { display: flex; gap: 14px; align-items: flex-start; }
+      .cam-col { flex: 1 1 auto; min-width: 0; }
+      .side { flex: 0 0 440px; width: 440px; min-width: 0; }
+      @media (max-width: 900px) {
+        .layout { flex-direction: column; }
+        .cam-col, .side { width: 100%; flex: none; }
+      }
+
+      .panel {
+        background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+        padding: 14px; margin-bottom: 14px;
+      }
+      .side .panel:last-child { margin-bottom: 0; }
+      .panel h2 { font-size: 14px; margin: 0 0 10px; letter-spacing: .02em; }
+      .panel h2 .sub { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
+      .panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+      .panel-head h2 { margin: 0; }
+      .cam-head-left { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-width: 0; }
+      .cam-guide { font-size: 12.5px; color: var(--muted); }
+
+      /* ===== カメラ ===== */
+      .screen {
+        background: var(--screen); border-radius: 8px; overflow: hidden;
+        aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center;
+      }
+      .screen video { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .screen .novideo { color: #8b968f; font-size: 13.5px; text-align: center; padding: 20px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .row + .row { margin-top: 10px; }
+
+      /* ===== ボタン類 ===== */
+      .btn {
+        appearance: none; border: 1px solid var(--border); background: var(--panel2);
+        border-radius: 8px; padding: 6px 14px; cursor: pointer; font-weight: 600;
+      }
+      .btn:hover { border-color: var(--accent); }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .btn.danger { color: var(--danger); }
+      .btn[disabled] { opacity: .45; cursor: not-allowed; }
+      .btn[disabled]:hover { border-color: var(--border); }
+      .btn.primary[disabled]:hover { border-color: var(--accent); }
+
+      select, input[type="text"], textarea {
+        background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+      }
+      select:focus, input[type="text"]:focus, textarea:focus, .btn:focus-visible {
+        outline: 2px solid var(--accent); outline-offset: 1px;
+      }
+      label.fld { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+      label.fld select { color: var(--ink); }
+
+      #keyInput { width: 100%; font-size: 16px; padding: 10px 12px; }
+      .hint { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+      textarea { width: 100%; min-height: 96px; resize: vertical; font-size: 14.5px; line-height: 1.6; }
+
+      /* ===== ログ ===== */
+      .log {
+        background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+        font-family: var(--mono); font-size: 12.5px; line-height: 1.7;
+        padding: 8px 12px; min-height: 120px; white-space: pre-wrap; word-break: break-all;
+      }
+      .log .err { color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="layout">
+        <!-- 左：カメラ -->
+        <section class="panel cam-col" style="margin-bottom:0">
+          <div class="panel-head">
+            <div class="cam-head-left">
+              <h2>カメラ <span class="sub">（640×480）</span></h2>
+              <span class="cam-guide" id="camGuide">カメラ開始ボタンを押してカメラを選択してください</span>
+            </div>
+            <div class="row">
+              <button class="btn" id="camStartBtn" type="button">カメラ開始</button>
+              <button class="btn" id="camStopBtn" type="button" disabled>カメラ停止</button>
+            </div>
+          </div>
+          <div class="screen">
+            <video id="video" autoplay playsinline muted></video>
+            <div class="novideo" id="noVideo">カメラは停止中です</div>
+          </div>
+        </section>
+
+        <!-- 右：シリアル通信系（固定幅） -->
+        <div class="side">
+          <section class="panel">
+            <h2>シリアル接続 <span class="sub"><span class="dot" id="connDot"></span> <span class="conn-text" id="connText">未接続</span> ・ 115200bps</span></h2>
+            <div class="row">
+              <button class="btn primary" id="connectBtn" type="button">シリアル接続</button>
+              <button class="btn danger" id="disconnectBtn" type="button" disabled>切断</button>
+              <label class="fld">送信間隔
+                <select id="intervalSel">
+                  <option value="0">0 ms</option>
+                  <option value="5">5 ms</option>
+                  <option value="10" selected>10 ms</option>
+                  <option value="20">20 ms</option>
+                  <option value="40">40 ms</option>
+                </select>
+              </label>
+            </div>
+            <p class="hint" id="serialSupport">接続ボタンを押すとポート選択ダイアログが開きます。シリアル変換アダプタを選んでください。</p>
+          </section>
+
+          <section class="panel">
+            <h2>キー入力 <span class="sub">フォーカスして打つとそのまま送信されます</span></h2>
+            <input type="text" id="keyInput" placeholder="ここをクリックしてキー入力" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <p class="hint">IME 変換中のキー入力は送信されません。</p>
+          </section>
+
+          <section class="panel">
+            <h2>テキスト一括送信 <span class="sub">プログラムの貼り付け用（送信間隔10ms推奨）</span></h2>
+            <textarea id="bulkText" placeholder="ここに BASIC プログラムなどを貼り付けて「一括送信」"></textarea>
+            <div class="row">
+              <button class="btn primary" id="bulkSendBtn" type="button">一括送信</button>
+              <button class="btn" id="bulkClearBtn" type="button">クリア</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>送信ログ</h2>
+            <div class="log" id="log"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      'use strict';
+      var ESC = 0x1B;
+      var encoder = new TextEncoder();
+
+      function utf8(str) { return encoder.encode(str); }
+      function escSeq(suffix) {
+        var body = utf8(suffix);
+        var out = new Uint8Array(body.length + 1);
+        out[0] = ESC;
+        out.set(body, 1);
+        return out;
+      }
+      function hexOf(bytes) {
+        return Array.prototype.map.call(bytes, function (b) {
+          return ('0' + b.toString(16)).slice(-2).toUpperCase();
+        }).join(' ');
+      }
+
+      /* ============ キー → バイト列 変換 ============ */
+      var FKEY_NORMAL = ['[11~','[12~','[13~','[14~','[15~','[17~','[18~','[19~','[20~','[21~','[23~','[24~'];
+      var FKEY_SHIFT  = ['[38~','[39~','[25~','[26~','[28~','[29~','[31~','[32~','[33~','[34~','[40~','[41~'];
+      var ARROW = {
+        ArrowUp:    { n: 'A', s: 'E', c: 'O' },
+        ArrowDown:  { n: 'B', s: 'F', c: 'P' },
+        ArrowRight: { n: 'C', s: 'G', c: 'Q' },
+        ArrowLeft:  { n: 'D', s: 'H', c: 'R' }
+      };
+      var NAV_NORMAL = { Home: '[1~', End: '[4~', PageUp: '[5~', PageDown: '[6~', Insert: '[2~', Delete: '[3~' };
+      var NAV_SHIFT  = { Home: 'I', End: 'J', PageUp: 'K', PageDown: 'L' };
+
+      var KEY_LABEL = {
+        Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', Escape: 'Esc', Pause: 'Pause',
+        ArrowUp: '↑', ArrowDown: '↓', ArrowRight: '→', ArrowLeft: '←',
+        Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+        Insert: 'Insert', Delete: 'Delete', ' ': 'Space'
+      };
+
+      // ev: {key, shiftKey, ctrlKey} 形式（実キーボード・キーパッド共通）
+      function keyToBytes(ev) {
+        var key = ev.key, shift = !!ev.shiftKey, ctrl = !!ev.ctrlKey;
+
+        if (key === 'Escape') return { bytes: escSeq('[M'), label: 'Esc' };
+        if (key === 'Pause')  return { bytes: escSeq('[N'), label: 'Pause' };
+
+        var fm = /^F(\d{1,2})$/.exec(key);
+        if (fm) {
+          var n = parseInt(fm[1], 10);
+          if (n >= 1 && n <= 12) {
+            return { bytes: escSeq(shift ? FKEY_SHIFT[n - 1] : FKEY_NORMAL[n - 1]),
+                     label: (shift ? 'Shift+' : '') + 'F' + n };
+          }
+        }
+
+        if (ARROW[key]) {
+          var a = ARROW[key];
+          var suf = ctrl ? '[' + a.c : shift ? '[' + a.s : '[' + a.n;
+          return { bytes: escSeq(suf),
+                   label: (ctrl ? 'Ctrl+' : shift ? 'Shift+' : '') + KEY_LABEL[key] };
+        }
+
+        if (NAV_NORMAL[key]) {
+          if (shift && NAV_SHIFT[key]) return { bytes: escSeq('[' + NAV_SHIFT[key]), label: 'Shift+' + key };
+          return { bytes: escSeq(NAV_NORMAL[key]), label: key };
+        }
+
+        if (key === 'Enter')     return { bytes: new Uint8Array([0x0D]), label: 'Enter' };
+        if (key === 'Backspace') return { bytes: new Uint8Array([0x08]), label: 'Backspace' };
+        if (key === 'Tab') {
+          return shift ? { bytes: escSeq('[Z'), label: 'Shift+Tab' }
+                       : { bytes: new Uint8Array([0x09]), label: 'Tab' };
+        }
+
+        if (ctrl && /^[a-zA-Z]$/.test(key)) {
+          var code = key.toUpperCase().charCodeAt(0) - 64; // A=0x01 .. Z=0x1A
+          return { bytes: new Uint8Array([code]), label: 'Ctrl+' + key.toUpperCase() };
+        }
+
+        if (!ctrl && key.length === 1) {
+          return { bytes: utf8(key), label: KEY_LABEL[key] || key };
+        }
+        return null;
+      }
+
+      /* ============ シリアル接続と送信キュー ============ */
+      var port = null, writer = null, connected = false;
+      var queue = [];        // {bytes, label}
+      var pumping = false;
+      var connText = document.getElementById('connText');
+      var connDot = document.getElementById('connDot');
+      var logEl = document.getElementById('log');
+      var logLines = [];
+
+      function nowTime() {
+        var d = new Date();
+        function p(x) { return ('0' + x).slice(-2); }
+        return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+      }
+      function addLog(text, isErr) {
+        logLines.push({ t: nowTime(), text: text, err: !!isErr });
+        if (logLines.length > 8) logLines = logLines.slice(logLines.length - 8);
+        logEl.innerHTML = logLines.map(function (l) {
+          return '<div' + (l.err ? ' class="err"' : '') + '>' +
+            l.t.replace(/</g, '&lt;') + '  ' + l.text.replace(/</g, '&lt;') + '</div>';
+        }).join('');
+      }
+      function enqueue(item) {
+        queue.push(item);
+        pump();
+      }
+      function sendKeyEvent(ev) {
+        var item = keyToBytes(ev);
+        if (!item) return false;
+        if (!connected) { addLog('未接続のため送信できません: ' + item.label, true); return true; }
+        enqueue(item);
+        return true;
+      }
+      function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+      async function pump() {
+        if (pumping) return;
+        pumping = true;
+        while (queue.length > 0) {
+          var item = queue[0];
+          if (!connected || !writer) { queue.shift(); continue; }
+          try {
+            await writer.write(item.bytes);
+            queue.shift();
+            addLog(item.label + '  —  ' + hexOf(item.bytes));
+          } catch (e) {
+            queue.shift();
+            addLog('送信エラー: ' + item.label + ' (' + e.message + ')', true);
+          }
+          var interval = parseInt(document.getElementById('intervalSel').value, 10) || 0;
+          if (interval > 0 && queue.length > 0) await sleep(interval);
+        }
+        pumping = false;
+      }
+
+      var connectBtn = document.getElementById('connectBtn');
+      var disconnectBtn = document.getElementById('disconnectBtn');
+
+      var serialSupport = document.getElementById('serialSupport');
+      function setConnectedUI(on) {
+        connected = on;
+        connText.textContent = on ? '接続中' : '未接続';
+        connDot.classList.toggle('on', on);
+        connectBtn.disabled = on;
+        disconnectBtn.disabled = !on;
+        if (serialSupport) serialSupport.style.display = on ? 'none' : '';
+      }
+
+      if (!('serial' in navigator)) {
+        connectBtn.disabled = true;
+        document.getElementById('serialSupport').textContent =
+          'このブラウザは Web Serial API に対応していません。Chrome または Edge で開いてください。';
+      }
+
+      connectBtn.addEventListener('click', async function () {
+        try {
+          port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 115200, dataBits: 8, parity: 'none', stopBits: 1, flowControl: 'none' });
+          writer = port.writable.getWriter();
+          setConnectedUI(true);
+          addLog('接続しました（115200bps / 8N1 / フロー制御なし）');
+        } catch (e) {
+          if (e && e.name !== 'NotFoundError') addLog('接続に失敗しました: ' + e.message, true);
+          port = null; writer = null;
+        }
+      });
+
+      disconnectBtn.addEventListener('click', async function () {
+        queue = [];
+        try {
+          if (writer) { writer.releaseLock(); writer = null; }
+          if (port) { await port.close(); port = null; }
+        } catch (e) { /* 切断時は無視 */ }
+        setConnectedUI(false);
+        addLog('切断しました');
+      });
+
+      /* ============ 物理キーボード入力 ============ */
+      var keyInput = document.getElementById('keyInput');
+      keyInput.addEventListener('keydown', function (e) {
+        if (e.isComposing || e.keyCode === 229) return;      // IME変換中は送らない
+        if (e.metaKey) return;                                // OSショートカットは通す
+        // Ctrl+V も含め、Ctrl+英字はすべて keyToBytes の通常経路で送信する
+        // （Ctrl+V=0x16 は MachiKania 側の貼り付けとして届く）
+        if (sendKeyEvent(e)) e.preventDefault();
+      });
+
+      /* ============ 一括送信 ============ */
+      function sendBulkText(text) {
+        var normalized = text.replace(/\r\n|\r|\n/g, '\r');
+        var count = 0;
+        for (var ch of normalized) {
+          var label = ch === '\r' ? 'Enter（改行）' : (ch === ' ' ? 'Space' : ch);
+          if (connected) enqueue({ bytes: utf8(ch), label: label });
+          count++;
+        }
+        if (!connected) addLog('未接続のため一括送信できません（' + count + ' 文字）', true);
+        else addLog('一括送信を開始: ' + count + ' 文字');
+      }
+      document.getElementById('bulkSendBtn').addEventListener('click', function () {
+        var text = document.getElementById('bulkText').value;
+        if (text) sendBulkText(text);
+      });
+      document.getElementById('bulkClearBtn').addEventListener('click', function () {
+        document.getElementById('bulkText').value = '';
+      });
+
+      /* ============ カメラ ============ */
+      var video = document.getElementById('video');
+      var noVideo = document.getElementById('noVideo');
+      var camGuide = document.getElementById('camGuide');
+      var camStartBtn = document.getElementById('camStartBtn');
+      var camStopBtn = document.getElementById('camStopBtn');
+      var stream = null;
+      video.style.display = 'none';
+
+      camStartBtn.addEventListener('click', async function () {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
+          });
+          video.srcObject = stream;
+          video.style.display = 'block';
+          noVideo.style.display = 'none';
+          if (camGuide) camGuide.style.display = 'none';
+          camStartBtn.disabled = true;
+          camStopBtn.disabled = false;
+        } catch (e) {
+          noVideo.textContent = 'カメラを開始できませんでした: ' + e.message;
+        }
+      });
+      camStopBtn.addEventListener('click', function () {
+        if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+        video.srcObject = null;
+        video.style.display = 'none';
+        noVideo.style.display = 'block';
+        noVideo.textContent = 'カメラは停止中です';
+        if (camGuide) camGuide.style.display = '';
+        camStartBtn.disabled = false;
+        camStopBtn.disabled = true;
+      });
+
+      addLog('準備完了。シリアル接続するとキー送信できます。');
+    </script>
+  </body>
+</html>
