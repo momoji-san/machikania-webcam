@@ -5,8 +5,6 @@ minihttp ― ローカルHTML表示用の小さなWebサーバー（Windows用�
 フォルダ内のHTMLファイルを http://127.0.0.1:5500/ で表示するための
 小さなプログラムです。VS Code（Live Server）やPythonを起動しなくても、
 exeをダブルクリックするだけでWebサーバーが立ち上がります。
-file:// では出ない「Museにこのタブを操作させる」ボタンも、
-http経由なので今まで通り使えます。
 
 
 1. minihttp.exe を、表示したいHTML（例：webcam.htm）と同じフォルダに置く
