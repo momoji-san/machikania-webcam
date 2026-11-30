@@ -112,6 +112,21 @@
       .hint { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
       textarea { width: 100%; min-height: 96px; resize: vertical; font-size: 14.5px; line-height: 1.6; }
 
+      /* ===== キーパッド（Fキー＋Pause） ===== */
+      .keypad-head { font-size: 14px; font-weight: 700; letter-spacing: .02em; margin: 14px 0 8px; }
+      .keypad-head .sub { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
+      .fkeys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+      .fkey {
+        appearance: none; border: 1px solid var(--border); background: var(--panel2);
+        border-radius: 6px; padding: 9px 0; cursor: pointer; font-weight: 700;
+        font-family: var(--mono); font-size: 12px; text-align: center; line-height: 1.2;
+      }
+      .fkey.wide { grid-column: span 2; }
+      .fkey:hover { border-color: var(--accent); background: var(--accent-dim); }
+      .fkey:active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .fkey:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+      @media (max-width: 480px) { .fkey { font-size: 10.5px; padding: 5px 0; } }
+
       /* ===== ログ ===== */
       .log {
         background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
@@ -163,9 +178,24 @@
           </section>
 
           <section class="panel">
-            <h2>キー入力 <span class="sub">フォーカスして打つとそのまま送信されます</span></h2>
+            <h2>キー入力 <span class="sub">フォーカスして打つと送信されます。IME 変換中は送信されません。</span></h2>
             <input type="text" id="keyInput" placeholder="ここをクリックしてキー入力" autocomplete="off" autocapitalize="off" spellcheck="false" />
-            <p class="hint">IME 変換中のキー入力は送信されません。</p>
+            <div class="keypad-head">キーパッド <span class="sub">Shift+クリック可</span></div>
+            <div class="fkeys" id="fkeys">
+              <button class="fkey" type="button" data-fkey="F1">F1</button>
+              <button class="fkey" type="button" data-fkey="F2">F2</button>
+              <button class="fkey" type="button" data-fkey="F3">F3</button>
+              <button class="fkey" type="button" data-fkey="F4">F4</button>
+              <button class="fkey" type="button" data-fkey="F5">F5</button>
+              <button class="fkey" type="button" data-fkey="F6">F6</button>
+              <button class="fkey" type="button" data-fkey="F7">F7</button>
+              <button class="fkey" type="button" data-fkey="F8">F8</button>
+              <button class="fkey" type="button" data-fkey="F9">F9</button>
+              <button class="fkey" type="button" data-fkey="F10">F10</button>
+              <button class="fkey" type="button" data-fkey="F11">F11</button>
+              <button class="fkey" type="button" data-fkey="F12">F12</button>
+              <button class="fkey wide" type="button" data-fkey="Pause">Pause</button>
+            </div>
           </section>
 
           <section class="panel">
@@ -374,6 +404,18 @@
         // Ctrl+V も含め、Ctrl+英字はすべて keyToBytes の通常経路で送信する
         // （Ctrl+V=0x16 は MachiKania 側の貼り付けとして届く）
         if (sendKeyEvent(e)) e.preventDefault();
+      });
+
+      /* ============ ファンクションキーボタン ============ */
+      document.querySelectorAll('.fkey').forEach(function (btn) {
+        // mousedown でフォーカスを奪わないようにし、キー入力欄のフォーカスを維持する
+        btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        btn.addEventListener('click', function (e) {
+          var key = btn.getAttribute('data-fkey');
+          sendKeyEvent({ key: key, shiftKey: !!e.shiftKey, ctrlKey: false });
+          // クリック後もキー入力欄にフォーカスを戻す
+          keyInput.focus({ preventScroll: true });
+        });
       });
 
       /* ============ 一括送信 ============ */
