@@ -447,6 +447,11 @@
       var stream = null;
       video.style.display = 'none';
 
+      /* 画面キャプチャ領域をクリックしたらキー入力欄へフォーカスを移す */
+      document.querySelector('.screen').addEventListener('click', function () {
+        keyInput.focus({ preventScroll: true });
+      });
+
       camStartBtn.addEventListener('click', async function () {
         try {
           stream = await navigator.mediaDevices.getUserMedia({
